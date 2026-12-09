@@ -20,7 +20,7 @@ export function MarketingNavbar({ clerkEnabled = false }: MarketingNavbarProps) 
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border/80 bg-background/85 backdrop-blur-md">
+    <header className="fixed top-0 inset-x-0 z-40 w-full border-b border-border/80 bg-background/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <BrandLogo />
 

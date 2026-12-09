@@ -43,7 +43,7 @@ async function PastQuestionsContent() {
         <EmptyState
           icon={<FileText className="h-6 w-6" />}
           title="No past papers published yet"
-          description="Content Managers and Admins can upload verified O Level and A Level past papers and marking schemes via Cloudflare R2 in the Admin portal."
+          description="Content Managers and Admins can upload verified O Level and A Level past papers and marking schemes via Cloudinary in the Admin portal."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

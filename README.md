@@ -10,7 +10,7 @@ GCE Success is a web-based learning and examination preparation platform built f
 - **Styling:** Tailwind CSS v4, Radix UI primitives, Lucide icons, `next-themes`
 - **Database:** PostgreSQL (Neon) with Prisma ORM
 - **Authentication:** Clerk (`@clerk/nextjs`) + PostgreSQL multi-role RBAC
-- **Storage:** Cloudflare R2 (private/signed PDFs & question diagrams)
+- **Storage:** Cloudinary (Past Paper PDFs & question diagrams)
 - **AI Tutor:** Google Gemini behind a provider-agnostic adapter
 - **Payments:** CamPay (MTN Mobile Money & Orange Money prepaid passes in XAF)
 - **Testing:** Vitest (unit/integration) & Playwright (E2E)

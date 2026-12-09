@@ -15,6 +15,11 @@ import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  StudentCharts,
+  type ActivityTrendPoint,
+  type SubjectChartPoint,
+} from "@/components/analytics/student-charts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,11 +51,21 @@ async function DashboardContent() {
   let mockExamCount = 0;
   let questionsPractised = 0;
   let avgAccuracy: number | null = null;
+  let subjectChartData: SubjectChartPoint[] = [];
+  let trendChartData: ActivityTrendPoint[] = [];
 
   if (!user.dbUnavailable) {
     try {
-      const [profile, practiceAgg, completedPractice, completedMocks, perfAgg] =
-        await Promise.all([
+      const [
+        profile,
+        practiceAgg,
+        completedPractice,
+        completedMocks,
+        perfAgg,
+        perfRecords,
+        recentSessions,
+        recentAttempts,
+      ] = await Promise.all([
           prisma.studentProfile.findUnique({
             where: { userId: user.id },
             include: {
@@ -87,6 +102,21 @@ async function DashboardContent() {
             where: { userId: user.id },
             _avg: { accuracyPercent: true },
           }),
+          prisma.performanceRecord.findMany({
+            where: { userId: user.id },
+            include: { subject: true },
+            take: 30,
+          }),
+          prisma.practiceSession.findMany({
+            where: { userId: user.id, status: "COMPLETED", percentage: { not: null } },
+            orderBy: { completedAt: "asc" },
+            take: 10,
+          }),
+          prisma.examAttempt.findMany({
+            where: { userId: user.id, percentage: { not: null } },
+            orderBy: { submittedAt: "asc" },
+            take: 10,
+          }),
         ]);
 
       if (profile) {
@@ -109,6 +139,34 @@ async function DashboardContent() {
         perfAgg._avg.accuracyPercent !== null
           ? Number(perfAgg._avg.accuracyPercent)
           : null;
+
+      const bySubject = new Map<string, { sum: number; count: number; attempted: number }>();
+      for (const rec of perfRecords) {
+        const key = rec.subject.name;
+        const curr = bySubject.get(key) ?? { sum: 0, count: 0, attempted: 0 };
+        curr.sum += Number(rec.accuracyPercent);
+        curr.count += 1;
+        curr.attempted += rec.questionsAttempted;
+        bySubject.set(key, curr);
+      }
+      subjectChartData = Array.from(bySubject.entries()).map(([subject, v]) => ({
+        subject: subject.length > 14 ? `${subject.slice(0, 12)}…` : subject,
+        accuracy: Math.round(v.sum / v.count),
+        attempted: v.attempted,
+      }));
+
+      trendChartData = [
+        ...recentSessions.map((s, idx) => ({
+          label: `P${idx + 1}`,
+          score: Math.round(Number(s.percentage ?? 0)),
+          kind: "Practice" as const,
+        })),
+        ...recentAttempts.map((a, idx) => ({
+          label: `M${idx + 1}`,
+          score: Math.round(Number(a.percentage ?? 0)),
+          kind: "Mock Exam" as const,
+        })),
+      ].slice(-12);
     } catch {
       // Handled by dbUnavailable banner in AppShell
     }
@@ -211,6 +269,12 @@ async function DashboardContent() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Real DB Performance Charts */}
+      <StudentCharts
+        subjectData={subjectChartData}
+        trendData={trendChartData}
+      />
 
       {/* Selected Subjects */}
       <section className="space-y-4">

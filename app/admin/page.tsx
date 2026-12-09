@@ -5,6 +5,7 @@ import { RoleType } from "@prisma/client";
 import { requireRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
+import { AdminOverviewChart } from "@/components/analytics/admin-charts";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -98,6 +99,10 @@ async function AdminOverviewContent() {
           </Link>
         ))}
       </div>
+
+      <AdminOverviewChart
+        data={cards.map((c) => ({ name: c.label, count: c.value }))}
+      />
     </div>
   );
 }

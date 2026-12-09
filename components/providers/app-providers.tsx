@@ -29,7 +29,7 @@ export function AppProviders({ children, clerkEnabled }: AppProvidersProps) {
     <ClerkProvider
       appearance={{
         variables: {
-          colorPrimary: "#293DAD",
+          colorPrimary: "#EA580C",
           borderRadius: "0.75rem",
         },
       }}

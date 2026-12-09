@@ -73,12 +73,47 @@ export async function ensureDbUser(): Promise<AuthenticatedUser | null> {
       clerkUser.username ||
       null;
 
+    // If a user was pre-seeded by email (e.g. admin seed), link their real Clerk ID
+    const existingByEmail = await prisma.user.findUnique({
+      where: { email: primaryEmail },
+      include: { roles: true, studentProfile: true },
+    });
+
+    if (existingByEmail) {
+      const linked = await prisma.user.update({
+        where: { id: existingByEmail.id },
+        data: {
+          clerkId: userId,
+          firstName: clerkUser.firstName ?? existingByEmail.firstName,
+          lastName: clerkUser.lastName ?? existingByEmail.lastName,
+          fullName: fullName ?? existingByEmail.fullName,
+          avatarUrl: clerkUser.imageUrl ?? existingByEmail.avatarUrl,
+        },
+        include: { roles: true, studentProfile: true },
+      });
+
+      return {
+        id: linked.id,
+        clerkId: linked.clerkId,
+        email: linked.email,
+        fullName: linked.fullName,
+        firstName: linked.firstName,
+        lastName: linked.lastName,
+        avatarUrl: linked.avatarUrl,
+        status: linked.status,
+        roles: linked.roles.map((r) => r.role),
+        onboardingCompleted: linked.studentProfile?.onboardingCompleted ?? false,
+      };
+    }
+
     // First user in an empty database is automatically granted ADMIN + STUDENT
     // so the solo founder can immediately access Admin tools.
     const totalUsers = await prisma.user.count();
+    const isFounderEmail =
+      primaryEmail.toLowerCase() === "vanettijunior@gmail.com";
     const initialRoles: RoleType[] =
-      totalUsers === 0
-        ? [RoleType.STUDENT, RoleType.ADMIN]
+      totalUsers === 0 || isFounderEmail
+        ? [RoleType.STUDENT, RoleType.ADMIN, RoleType.TEACHER, RoleType.CONTENT_MANAGER]
         : [RoleType.STUDENT];
 
     const created = await prisma.user.create({

@@ -35,7 +35,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<NavItem["icon"], React.ComponentType<{ className?: string }>> = {
+const ICONS: Record<
+  NavItem["icon"],
+  React.ComponentType<{ className?: string }>
+> = {
   dashboard: LayoutDashboard,
   subjects: BookOpen,
   "past-papers": FileText,
@@ -117,11 +120,44 @@ export function AppShell({
     </nav>
   );
 
+  const portalSwitcher = (canAccessTeacher || canAccessAdmin) && (
+    <div className="mt-6 border-t border-border pt-4 space-y-1.5">
+      <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+        Switch Portal
+      </p>
+      <Link
+        href="/dashboard"
+        onClick={() => setMobileOpen(false)}
+        className="block rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+      >
+        Student Portal
+      </Link>
+      {canAccessTeacher && (
+        <Link
+          href="/teacher"
+          onClick={() => setMobileOpen(false)}
+          className="block rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          Teacher Portal
+        </Link>
+      )}
+      {canAccessAdmin && (
+        <Link
+          href="/admin"
+          onClick={() => setMobileOpen(false)}
+          className="block rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          Admin Portal
+        </Link>
+      )}
+    </div>
+  );
+
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border lg:bg-card">
-        <div className="flex h-16 items-center justify-between border-b border-border px-4">
+    <div className="min-h-screen bg-background">
+      {/* Fixed Desktop Sidebar — stays locked while main content scrolls */}
+      <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border lg:bg-card">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">
           <BrandLogo href="/dashboard" />
         </div>
 
@@ -132,78 +168,51 @@ export function AppShell({
             </div>
             {renderNavLinks()}
           </div>
-
-          {(canAccessTeacher || canAccessAdmin) && (
-            <div className="mt-6 border-t border-border pt-4 space-y-1.5">
-              <p className="px-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Switch Portal
-              </p>
-              <Link
-                href="/dashboard"
-                className="block rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                Student Portal
-              </Link>
-              {canAccessTeacher && (
-                <Link
-                  href="/teacher"
-                  className="block rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  Teacher Portal
-                </Link>
-              )}
-              {canAccessAdmin && (
-                <Link
-                  href="/admin"
-                  className="block rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
-                >
-                  Admin Portal
-                </Link>
-              )}
-            </div>
-          )}
+          {portalSwitcher}
         </div>
       </aside>
 
-      {/* Main Content Column */}
-      <div className="flex flex-1 flex-col min-w-0">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/90 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="lg:hidden"
-              aria-label="Open menu"
-              onClick={() => setMobileOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
-            <div className="lg:hidden">
-              <BrandLogo href="/dashboard" />
-            </div>
-            <div className="hidden lg:block">
-              <p className="text-sm font-medium text-muted-foreground">
-                Welcome back,{" "}
-                <span className="font-semibold text-foreground">{userName}</span>
-              </p>
-            </div>
+      {/* Fixed Top Header — stays locked across Windows/desktop & mobile */}
+      <header className="fixed top-0 right-0 left-0 z-30 flex h-16 items-center justify-between border-b border-border bg-card/95 px-4 backdrop-blur-md sm:px-6 lg:left-64">
+        <div className="flex items-center gap-3 min-w-0">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden shrink-0"
+            aria-label="Open menu"
+            onClick={() => setMobileOpen(true)}
+          >
+            <Menu className="h-5 w-5" />
+          </Button>
+          <div className="lg:hidden">
+            <BrandLogo href="/dashboard" />
           </div>
-
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" asChild aria-label="Notifications">
-              <Link href="/notifications">
-                <Bell className="h-4 w-4" />
-              </Link>
-            </Button>
-            <ThemeToggle />
-            {clerkEnabled && <UserButton />}
+          <div className="hidden lg:block truncate">
+            <p className="text-sm font-medium text-muted-foreground truncate">
+              Welcome back,{" "}
+              <span className="font-semibold text-foreground">{userName}</span>
+            </p>
           </div>
-        </header>
+        </div>
 
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="ghost" size="icon" asChild aria-label="Notifications">
+            <Link href="/notifications">
+              <Bell className="h-4 w-4" />
+            </Link>
+          </Button>
+          <ThemeToggle />
+          {clerkEnabled && <UserButton />}
+        </div>
+      </header>
+
+      {/* Main Content Area (offset for fixed sidebar & fixed topbar) */}
+      <div className="flex min-h-screen flex-col pt-16 lg:pl-64">
         {dbUnavailable && (
           <div className="border-b border-warning/30 bg-warning/10 px-4 py-2.5 text-xs text-foreground sm:px-6">
             <strong>Database not connected yet:</strong> Add{" "}
-            <code className="rounded bg-muted px-1 py-0.5">DATABASE_URL</code> &amp;{" "}
+            <code className="rounded bg-muted px-1 py-0.5">DATABASE_URL</code>{" "}
+            &amp;{" "}
             <code className="rounded bg-muted px-1 py-0.5">DIRECT_URL</code> to{" "}
             <code className="rounded bg-muted px-1 py-0.5">.env</code> and run{" "}
             <code className="rounded bg-muted px-1 py-0.5">
@@ -213,10 +222,12 @@ export function AppShell({
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+        <main className="mx-auto w-full max-w-7xl flex-1 p-4 sm:p-6 lg:p-8">
+          {children}
+        </main>
       </div>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Navigation Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <div
@@ -236,7 +247,11 @@ export function AppShell({
               </Button>
             </div>
             <div className="flex-1 overflow-y-auto">
+              <div className="mb-3 px-2">
+                <Badge variant="secondary">{portal} Portal</Badge>
+              </div>
               {renderNavLinks(() => setMobileOpen(false))}
+              {portalSwitcher}
             </div>
           </div>
         </div>

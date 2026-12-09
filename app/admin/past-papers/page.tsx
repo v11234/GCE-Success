@@ -28,13 +28,13 @@ async function AdminPastPapersContent() {
       <PageHeader
         badge="Content Management"
         title="Past Examination Papers"
-        description="Upload and publish verified O Level and A Level PDFs and marking schemes (Cloudflare R2)."
+        description="Upload and publish verified O Level and A Level PDFs and marking schemes (Cloudinary)."
       />
       {papers.length === 0 ? (
         <EmptyState
           icon={<FileText className="h-6 w-6" />}
           title="No past papers uploaded yet"
-          description="R2 PDF upload and marking scheme management will be activated in Phase 4."
+          description="Cloudinary PDF upload and marking scheme management will be activated in Phase 4."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

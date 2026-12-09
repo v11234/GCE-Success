@@ -3,45 +3,45 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* Brand Palette */
-  --brand-primary: #293dad;
-  --brand-primary-hover: #203190;
-  --brand-secondary: #7058d8;
+  /* Orange Brand Palette */
+  --brand-primary: #ea580c;
+  --brand-primary-hover: #c2410c;
+  --brand-secondary: #f59e0b;
   --brand-success: #16a36a;
-  --brand-warning: #f2a93b;
+  --brand-warning: #d97706;
   --brand-destructive: #dc2626;
 
   /* Light Theme Surfaces */
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #fffbf7;
+  --foreground: #1c1917;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --border: #e2e8f0;
-  --input: #cbd5e1;
-  --ring: #293dad;
+  --card-foreground: #1c1917;
+  --muted: #f5f0eb;
+  --muted-foreground: #57534e;
+  --border: #e7e0d8;
+  --input: #d6ccc2;
+  --ring: #ea580c;
   --radius: 0.75rem;
 }
 
 .dark {
-  --brand-primary: #4f67e8;
-  --brand-primary-hover: #6379f0;
-  --brand-secondary: #8b75ec;
+  --brand-primary: #f97316;
+  --brand-primary-hover: #fb923c;
+  --brand-secondary: #fbbf24;
   --brand-success: #22c55e;
-  --brand-warning: #f5b951;
+  --brand-warning: #f59e0b;
   --brand-destructive: #ef4444;
 
   /* Dark Theme Surfaces */
-  --background: #090d16;
-  --foreground: #f8fafc;
-  --card: #111827;
-  --card-foreground: #f8fafc;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --border: #1e293b;
-  --input: #334155;
-  --ring: #4f67e8;
+  --background: #0c0a09;
+  --foreground: #fafaf9;
+  --card: #171412;
+  --card-foreground: #fafaf9;
+  --muted: #26211d;
+  --muted-foreground: #a8a29e;
+  --border: #2c2622;
+  --input: #3f3732;
+  --ring: #f97316;
 }
 
 @theme inline {
@@ -66,12 +66,14 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
-}
-
-html {
-  scroll-behavior: smooth;
+  overflow-x: clip;
 }

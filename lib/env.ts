@@ -21,12 +21,10 @@ const serverEnvSchema = z.object({
   GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   OPENAI_API_KEY: emptyToUndefined(z.string().min(1)),
 
-  // Cloudflare R2 Storage
-  R2_ACCOUNT_ID: emptyToUndefined(z.string().min(1)),
-  R2_ACCESS_KEY_ID: emptyToUndefined(z.string().min(1)),
-  R2_SECRET_ACCESS_KEY: emptyToUndefined(z.string().min(1)),
-  R2_BUCKET_NAME: emptyToUndefined(z.string().min(1)),
-  R2_PUBLIC_URL: emptyToUndefined(z.string().url()),
+  // Cloudinary Storage
+  CLOUDINARY_CLOUD_NAME: emptyToUndefined(z.string().min(1)),
+  CLOUDINARY_API_KEY: emptyToUndefined(z.string().min(1)),
+  CLOUDINARY_API_SECRET: emptyToUndefined(z.string().min(1)),
 
   // CamPay Payments
   CAMPAY_BASE_URL: z.string().url().default("https://demo.campay.net/api"),
@@ -79,11 +77,10 @@ export function getServiceStatus() {
     database: Boolean(env.DATABASE_URL),
     clerk: Boolean(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY && env.CLERK_SECRET_KEY),
     gemini: Boolean(env.GEMINI_API_KEY),
-    r2: Boolean(
-      env.R2_ACCOUNT_ID &&
-        env.R2_ACCESS_KEY_ID &&
-        env.R2_SECRET_ACCESS_KEY &&
-        env.R2_BUCKET_NAME,
+    cloudinary: Boolean(
+      env.CLOUDINARY_CLOUD_NAME &&
+        env.CLOUDINARY_API_KEY &&
+        env.CLOUDINARY_API_SECRET,
     ),
     campay: Boolean(
       env.CAMPAY_API_KEY || (env.CAMPAY_APP_USERNAME && env.CAMPAY_APP_PASSWORD),

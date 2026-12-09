@@ -226,7 +226,20 @@ async function main() {
   }
 
   // 5. Users (vanettijunior@gmail.com as ADMIN + sample Teacher, Content Manager & Students)
-  const seedUsers = [
+  const seedUsers: {
+    clerkId: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+    fullName: string;
+    roles: RoleType[];
+    examLevelId: string;
+    examYear: number;
+    subjects: string[];
+    planId: string;
+    paymentMethod: PaymentMethod;
+    phone: string;
+  }[] = [
     {
       clerkId: "seed_admin_vanetti",
       email: "vanettijunior@gmail.com",

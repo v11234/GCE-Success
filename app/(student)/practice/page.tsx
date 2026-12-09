@@ -3,39 +3,50 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClipboardCheck } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
+import { getServiceStatus } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
+import {
+  PracticeConfigurator,
+  type PracticeSubjectOption,
+} from "@/components/practice/practice-configurator";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
-  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
 
 export const metadata: Metadata = {
-  title: "Interactive Practice",
+  title: "Timed GCE Practice",
 };
-
-const PRACTICE_MODES = [
-  { key: "BY_SUBJECT", title: "Practice by Subject", desc: "Focus on one O/A Level subject." },
-  { key: "BY_TOPIC", title: "Practice by Topic", desc: "Drill a specific syllabus topic." },
-  { key: "BY_DIFFICULTY", title: "Practice by Difficulty", desc: "Easy, Medium, or Hard sets." },
-  { key: "WEAK_TOPIC", title: "Weak-Topic Practice", desc: "Target topics with lower accuracy." },
-  { key: "RANDOM", title: "Random Mixed Practice", desc: "Shuffle published questions across subjects." },
-  { key: "PAST_PAPER", title: "Past-Paper Practice", desc: "Work through paper-linked questions." },
-];
 
 async function PracticeContent() {
   const user = await requireAuth();
+  const services = getServiceStatus();
 
-  const [publishedCount, recentSessions] = user.dbUnavailable
-    ? [0, []]
+  const [publishedCount, subjects, recentSessions] = user.dbUnavailable
+    ? [0, [], []]
     : await Promise.all([
         prisma.question.count({ where: { status: "PUBLISHED" } }).catch(() => 0),
+        prisma.subject
+          .findMany({
+            where: { isActive: true },
+            orderBy: [{ examLevel: { sortOrder: "asc" } }, { name: "asc" }],
+            include: {
+              examLevel: true,
+              _count: {
+                select: {
+                  questions: { where: { status: "PUBLISHED" } },
+                  pastPapers: true,
+                },
+              },
+            },
+          })
+          .catch(() => []),
         prisma.practiceSession
           .findMany({
             where: { userId: user.id },
@@ -46,29 +57,28 @@ async function PracticeContent() {
           .catch(() => []),
       ]);
 
+  const subjectOptions: PracticeSubjectOption[] = subjects.map((s) => ({
+    id: s.id,
+    name: s.name,
+    code: s.code,
+    levelShort: s.examLevel.shortName,
+    questionCount: s._count.questions,
+    pastPaperCount: s._count.pastPapers,
+  }));
+
   return (
     <div className="space-y-8">
       <PageHeader
-        badge={`${publishedCount} Published Questions`}
-        title="Interactive Practice"
-        description="Choose a practice mode to sharpen your GCE examination technique with server-side grading and explanations."
+        badge="MCQ + Structured · Timed"
+        title="Interactive GCE Practice"
+        description="Generate timed GCE-style exams from uploaded past papers & syllabus (MCQ + Structured), or practise from the Question Bank."
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {PRACTICE_MODES.map((mode) => (
-          <Card key={mode.key}>
-            <CardHeader>
-              <CardTitle className="text-base">{mode.title}</CardTitle>
-              <CardDescription>{mode.desc}</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Badge variant="outline">
-                {publishedCount > 0 ? "Ready" : "Add questions in Admin"}
-              </Badge>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+      <PracticeConfigurator
+        subjects={subjectOptions}
+        totalPublished={publishedCount}
+        geminiConfigured={services.gemini}
+      />
 
       <section className="space-y-4">
         <h2 className="text-lg font-semibold text-foreground">
@@ -78,32 +88,48 @@ async function PracticeContent() {
           <EmptyState
             icon={<ClipboardCheck className="h-6 w-6" />}
             title="No practice sessions yet"
-            description="Your completed and in-progress practice sessions will appear here with scores and topic breakdowns."
-            action={
-              <Button variant="outline" asChild>
-                <Link href="/subjects">Browse Subjects</Link>
-              </Button>
-            }
+            description="Generate an AI GCE Practice Exam or start a Question Bank session above."
           />
         ) : (
           <div className="grid gap-3">
             {recentSessions.map((session) => (
               <Card key={session.id}>
-                <CardHeader className="flex flex-row items-center justify-between py-4">
+                <CardHeader className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <CardTitle className="text-base">
                       {session.subject?.name ?? "Mixed Subjects"} ·{" "}
                       {session.mode.replaceAll("_", " ")}
                     </CardTitle>
                     <CardDescription>
-                      {session.questionCount} questions · Status: {session.status}
+                      {session.questionCount} questions ·{" "}
+                      {Number(session.marksObtained)} /{" "}
+                      {Number(session.totalMarks)} marks
                     </CardDescription>
                   </div>
-                  <Badge variant={session.status === "COMPLETED" ? "success" : "secondary"}>
-                    {session.percentage !== null
-                      ? `${Number(session.percentage).toFixed(1)}%`
-                      : session.status}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge
+                      variant={
+                        session.status === "COMPLETED" ? "success" : "secondary"
+                      }
+                    >
+                      {session.percentage !== null
+                        ? `${Number(session.percentage).toFixed(1)}%`
+                        : session.status}
+                    </Badge>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link
+                        href={
+                          session.status === "COMPLETED"
+                            ? `/practice/results/${session.id}`
+                            : `/practice/${session.id}`
+                        }
+                      >
+                        {session.status === "COMPLETED"
+                          ? "View Results"
+                          : "Resume"}
+                      </Link>
+                    </Button>
+                  </div>
                 </CardHeader>
               </Card>
             ))}

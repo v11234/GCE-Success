@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { toast } from "react-toastify";
 import {
   ArrowLeft,
   ArrowRight,
@@ -90,7 +91,6 @@ export function OnboardingWizard({
     initialGoals.length > 0 ? initialGoals : [GOAL_OPTIONS[0]],
   );
   const [fullName, setFullName] = React.useState(initialFullName);
-  const [error, setError] = React.useState<string | null>(null);
   const [isPending, startTransition] = React.useTransition();
 
   const selectedLevel = levels.find((l) => l.id === examLevelId);
@@ -118,26 +118,24 @@ export function OnboardingWizard({
   }
 
   function handleNext() {
-    setError(null);
     if (step === 1 && !examLevelId) {
-      setError("Please choose your GCE examination level.");
+      toast.error("Please choose your GCE examination level.");
       return;
     }
     if (step === 3 && subjectIds.length === 0) {
-      setError("Please select at least one subject to continue.");
+      toast.error("Please select at least one subject to continue.");
       return;
     }
     if (step === 4 && learningGoals.length === 0) {
-      setError("Please select at least one learning goal.");
+      toast.error("Please select at least one learning goal.");
       return;
     }
     setStep((s) => Math.min(s + 1, STEP_LABELS.length - 1));
   }
 
   function handleSubmit() {
-    setError(null);
     if (fullName.trim().length < 2) {
-      setError("Please enter your full name.");
+      toast.error("Please enter your full name.");
       return;
     }
 
@@ -150,7 +148,7 @@ export function OnboardingWizard({
         learningGoals,
       });
       if (result?.error) {
-        setError(result.error);
+        toast.error(result.error);
       }
     });
   }
@@ -494,21 +492,12 @@ export function OnboardingWizard({
           </>
         )}
 
-        {error && (
-          <div className="mx-6 mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive">
-            {error}
-          </div>
-        )}
-
         <CardFooter className="flex items-center justify-between border-t border-border pt-5">
           <Button
             type="button"
             variant="outline"
             disabled={step === 0 || isPending}
-            onClick={() => {
-              setError(null);
-              setStep((s) => Math.max(0, s - 1));
-            }}
+            onClick={() => setStep((s) => Math.max(0, s - 1))}
           >
             <ArrowLeft className="h-4 w-4" />
             Back

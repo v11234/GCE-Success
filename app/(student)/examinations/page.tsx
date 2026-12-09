@@ -1,13 +1,16 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Clock } from "lucide-react";
+import { Clock, Play } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import { startMockExamAttemptAction } from "@/modules/examinations/actions";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
+  CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
@@ -47,12 +50,12 @@ async function ExaminationsContent() {
         <EmptyState
           icon={<Clock className="h-6 w-6" />}
           title="No mock examinations published yet"
-          description="Administrators and Content Managers can assemble and publish timed O Level and A Level mock exams from the Admin portal."
+          description="Administrators and Content Managers can assemble and publish timed O Level and A Level mock exams from /admin/mock-exams."
         />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {mockExams.map((exam) => (
-            <Card key={exam.id}>
+            <Card key={exam.id} className="flex flex-col justify-between">
               <CardHeader>
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="outline">{exam.examLevel.shortName}</Badge>
@@ -64,6 +67,15 @@ async function ExaminationsContent() {
                   {exam._count.questions} questions · {Number(exam.totalMarks)} marks
                 </CardDescription>
               </CardHeader>
+              <CardContent>
+                <form action={startMockExamAttemptAction}>
+                  <input type="hidden" name="mockExamId" value={exam.id} />
+                  <Button type="submit" className="w-full">
+                    <Play className="h-4 w-4" />
+                    Start Mock Exam
+                  </Button>
+                </form>
+              </CardContent>
             </Card>
           ))}
         </div>

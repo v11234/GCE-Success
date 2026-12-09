@@ -1,61 +1,81 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { RoleType } from "@prisma/client";
-import { Clock } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
-import { EmptyState } from "@/components/shared/empty-state";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { MockExamsManager } from "@/components/admin/mock-exams-manager";
 
 export const metadata: Metadata = { title: "Manage Mock Exams" };
 
 async function AdminMockExamsContent() {
   const actor = await requireRole([RoleType.ADMIN, RoleType.CONTENT_MANAGER]);
-  const exams = actor.dbUnavailable
-    ? []
-    : await prisma.mockExam
-        .findMany({
-          orderBy: { createdAt: "desc" },
-          include: { examLevel: true, subject: true, _count: { select: { attempts: true } } },
-          take: 50,
-        })
-        .catch(() => []);
+
+  const [dbLevels, dbQuestions, dbExams] = actor.dbUnavailable
+    ? [[], [], []]
+    : await Promise.all([
+        prisma.examLevel
+          .findMany({
+            where: { isActive: true },
+            orderBy: { sortOrder: "asc" },
+            include: {
+              subjects: {
+                where: { isActive: true },
+                orderBy: { sortOrder: "asc" },
+                select: { id: true, code: true, name: true },
+              },
+            },
+          })
+          .catch(() => []),
+        prisma.question
+          .findMany({
+            where: { status: "PUBLISHED" },
+            orderBy: { createdAt: "desc" },
+            include: { subject: true },
+            take: 100,
+          })
+          .catch(() => []),
+        prisma.mockExam
+          .findMany({
+            orderBy: { createdAt: "desc" },
+            include: {
+              examLevel: true,
+              subject: true,
+              _count: { select: { attempts: true, questions: true } },
+            },
+            take: 50,
+          })
+          .catch(() => []),
+      ]);
 
   return (
     <div>
       <PageHeader
         badge="Assessments"
         title="Mock Examinations"
-        description="Assemble, configure timers, and publish O Level and A Level mock examinations."
+        description="Assemble, configure timers, publish, or delete O Level and A Level mock examinations."
       />
-      {exams.length === 0 ? (
-        <EmptyState
-          icon={<Clock className="h-6 w-6" />}
-          title="No mock examinations created yet"
-          description="Mock exam authoring and snapshot-based timed exam delivery are built in Phase 6."
-        />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {exams.map((exam) => (
-            <Card key={exam.id}>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline">{exam.examLevel.shortName}</Badge>
-                  <Badge variant={exam.status === "PUBLISHED" ? "success" : "warning"}>
-                    {exam.status}
-                  </Badge>
-                </div>
-                <CardTitle className="pt-2 text-base">{exam.title}</CardTitle>
-                <CardDescription>
-                  {exam.subject.name} · {exam.durationMinutes} min · {exam._count.attempts} attempt(s)
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
-      )}
+      <MockExamsManager
+        levels={dbLevels}
+        questions={dbQuestions.map((q) => ({
+          id: q.id,
+          subjectId: q.subjectId,
+          subjectName: q.subject.name,
+          statementMd: q.statementMd,
+          marks: Number(q.marks),
+        }))}
+        exams={dbExams.map((e) => ({
+          id: e.id,
+          title: e.title,
+          levelShort: e.examLevel.shortName,
+          subjectName: e.subject.name,
+          durationMinutes: e.durationMinutes,
+          totalMarks: Number(e.totalMarks),
+          status: e.status,
+          attemptCount: e._count.attempts,
+          questionCount: e._count.questions,
+        }))}
+      />
     </div>
   );
 }

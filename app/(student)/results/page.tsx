@@ -68,11 +68,16 @@ async function ResultsContent() {
                     {attempt.mockExam.subject.name}
                   </CardDescription>
                 </div>
-                <Badge variant={attempt.status === "GRADED" ? "success" : "secondary"}>
-                  {attempt.percentage !== null
-                    ? `${Number(attempt.percentage).toFixed(1)}%`
-                    : attempt.status}
-                </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={attempt.status === "GRADED" ? "success" : "secondary"}>
+                      {attempt.percentage !== null
+                        ? `${Number(attempt.percentage).toFixed(1)}%`
+                        : attempt.status}
+                    </Badge>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/results/${attempt.id}`}>View</Link>
+                    </Button>
+                  </div>
               </CardHeader>
             </Card>
           ))}

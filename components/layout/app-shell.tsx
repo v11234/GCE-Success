@@ -31,6 +31,7 @@ import {
 import type { NavItem } from "@/config/navigation";
 import { BrandLogo } from "@/components/shared/brand-logo";
 import { ThemeToggle } from "@/components/shared/theme-toggle";
+import { ActivityTracker } from "@/components/shared/activity-tracker";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -155,6 +156,7 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-background">
+      <ActivityTracker />
       {/* Fixed Desktop Sidebar — stays locked while main content scrolls */}
       <aside className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-64 lg:flex-col lg:border-r lg:border-border lg:bg-card">
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-border px-4">

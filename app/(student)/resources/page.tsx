@@ -1,17 +1,13 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { FolderKanban } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
-import { EmptyState } from "@/components/shared/empty-state";
-import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  ResourcesManager,
+  type ResourceRow,
+  type ResourceSubjectOption,
+} from "@/components/resources/resources-manager";
 
 export const metadata: Metadata = {
   title: "Learning Resources",
@@ -19,51 +15,72 @@ export const metadata: Metadata = {
 
 async function ResourcesContent() {
   const user = await requireAuth();
+  const canManage =
+    user.roles.includes("ADMIN") ||
+    user.roles.includes("CONTENT_MANAGER") ||
+    user.roles.includes("TEACHER");
 
-  const resources = user.dbUnavailable
-    ? []
-    : await prisma.learningResource
-        .findMany({
-          where: { status: "PUBLISHED" },
-          orderBy: { createdAt: "desc" },
-          include: { subject: true, topic: true },
-          take: 50,
-        })
-        .catch(() => []);
+  const [dbResources, dbSubjects] = user.dbUnavailable
+    ? [[], []]
+    : await Promise.all([
+        prisma.learningResource
+          .findMany({
+            where: canManage ? {} : { status: "PUBLISHED" },
+            orderBy: { createdAt: "desc" },
+            include: {
+              subject: { include: { examLevel: true } },
+              topic: true,
+            },
+            take: 100,
+          })
+          .catch(() => []),
+        prisma.subject
+          .findMany({
+            where: { isActive: true },
+            orderBy: [{ examLevel: { sortOrder: "asc" } }, { name: "asc" }],
+            include: {
+              examLevel: true,
+              topics: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true } },
+            },
+          })
+          .catch(() => []),
+      ]);
+
+  const resources: ResourceRow[] = dbResources.map((r) => ({
+    id: r.id,
+    title: r.title,
+    description: r.description,
+    type: r.type,
+    subjectName: r.subject.name,
+    levelShort: r.subject.examLevel.shortName,
+    topicName: r.topic?.name ?? null,
+    isPremium: r.isPremium,
+    isSample: r.isSample,
+    status: r.status,
+    hasContent: Boolean(r.contentMd),
+    hasFile: Boolean(r.fileKey),
+    hasExternalUrl: Boolean(r.externalUrl),
+  }));
+
+  const subjects: ResourceSubjectOption[] = dbSubjects.map((s) => ({
+    id: s.id,
+    name: s.name,
+    levelShort: s.examLevel.shortName,
+    topics: s.topics,
+  }));
 
   return (
     <div>
       <PageHeader
         badge="Study Library"
         title="Learning Resources"
-        description="Revision notes, formula sheets, and topic summaries organized by subject."
+        description="Searchable revision notes, formula sheets, topic summaries, and PDF guides across O Level and A Level."
       />
-
-      {resources.length === 0 ? (
-        <EmptyState
-          icon={<FolderKanban className="h-6 w-6" />}
-          title="No learning resources published yet"
-          description="Teachers and Content Managers can publish syllabus revision notes and formula sheets here."
-        />
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {resources.map((res) => (
-            <Card key={res.id}>
-              <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant="outline">{res.type}</Badge>
-                  {res.isPremium && <Badge>Premium</Badge>}
-                </div>
-                <CardTitle className="pt-2">{res.title}</CardTitle>
-                <CardDescription>
-                  {res.subject.name}
-                  {res.topic ? ` · ${res.topic.name}` : ""}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
-      )}
+      <ResourcesManager
+        resources={resources}
+        subjects={subjects}
+        canManage={canManage}
+      />
     </div>
   );
 }

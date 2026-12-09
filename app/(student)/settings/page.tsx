@@ -4,6 +4,7 @@ import Link from "next/link";
 import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
+import { UserSettingsForms } from "@/components/settings/user-settings-forms";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,67 +22,71 @@ export const metadata: Metadata = {
 async function SettingsContent() {
   const user = await requireAuth();
 
-  const profile = user.dbUnavailable
-    ? null
-    : await prisma.studentProfile
-        .findUnique({
-          where: { userId: user.id },
-          include: {
-            examLevel: true,
-            subjects: { include: { subject: true } },
-          },
-        })
-        .catch(() => null);
+  const [dbUser, profile, notifPref] = user.dbUnavailable
+    ? [null, null, null]
+    : await Promise.all([
+        prisma.user
+          .findUnique({
+            where: { id: user.id },
+            select: { fullName: true, phoneNumber: true },
+          })
+          .catch(() => null),
+        prisma.studentProfile
+          .findUnique({
+            where: { userId: user.id },
+            include: {
+              examLevel: true,
+              subjects: { include: { subject: true } },
+            },
+          })
+          .catch(() => null),
+        prisma.notificationPreference
+          .findUnique({ where: { userId: user.id } })
+          .catch(() => null),
+      ]);
+
+  const isAdmin = user.roles.includes("ADMIN");
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div className="mx-auto max-w-4xl space-y-6">
       <PageHeader
-        badge="Account"
+        badge="Account & Preferences"
         title="Settings"
-        description="Review your account roles, academic profile, and GCE subject selections."
+        description="Manage your GCE Success profile, Cameroon Mobile Money phone, selected subjects, notifications, and display theme."
+        action={
+          isAdmin ? (
+            <Button variant="outline" asChild>
+              <Link href="/admin/settings">Admin System Settings</Link>
+            </Button>
+          ) : undefined
+        }
       />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile Summary</CardTitle>
-          <CardDescription>
-            Synced with your Clerk authentication account.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-3 text-sm">
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Full Name</span>
-            <span className="font-medium text-foreground">
-              {user.fullName ?? "Not set"}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Email</span>
-            <span className="font-medium text-foreground">{user.email}</span>
-          </div>
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground">Assigned Roles</span>
-            <div className="flex flex-wrap gap-1.5">
-              {user.roles.map((role) => (
-                <Badge key={role} variant="secondary">
-                  {role}
-                </Badge>
-              ))}
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      <UserSettingsForms
+        initialFullName={dbUser?.fullName ?? user.fullName ?? ""}
+        initialPhone={dbUser?.phoneNumber ?? ""}
+        initialExamYear={profile?.examYear ?? 2027}
+        notifications={{
+          emailAnnouncements: notifPref?.emailAnnouncements ?? true,
+          emailPayments: notifPref?.emailPayments ?? true,
+          emailStudyReminders: notifPref?.emailStudyReminders ?? true,
+          inAppAll: notifPref?.inAppAll ?? true,
+        }}
+      />
 
+      {/* Academic Profile Summary */}
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between gap-4">
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Academic Preferences</CardTitle>
+            <CardTitle className="text-base">
+              Academic Level &amp; Subjects
+            </CardTitle>
             <CardDescription>
-              Examination level, target year, subjects, and learning goals.
+              Assigned roles: {user.roles.join(", ")} · Email: {user.email}
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" asChild>
-            <Link href="/onboarding">Edit Academic Profile</Link>
+            <Link href="/onboarding">Change Level &amp; Subjects</Link>
           </Button>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">
@@ -89,12 +94,6 @@ async function SettingsContent() {
             <span className="text-muted-foreground">Examination Level</span>
             <span className="font-medium text-foreground">
               {profile?.examLevel?.name ?? "Not selected"}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted-foreground">Target Exam Year</span>
-            <span className="font-medium text-foreground">
-              {profile?.examYear ?? "Not set"}
             </span>
           </div>
           <div>

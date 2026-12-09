@@ -61,4 +61,5 @@ export const adminNavItems: NavItem[] = [
   { href: "/admin/payments", label: "Payments", icon: "payments" },
   { href: "/admin/announcements", label: "Announcements", icon: "announcements" },
   { href: "/admin/audit-logs", label: "Audit Logs", icon: "audit" },
+  { href: "/admin/settings", label: "System Settings", icon: "settings" },
 ];

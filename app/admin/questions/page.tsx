@@ -1,18 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { RoleType } from "@prisma/client";
-import { HelpCircle } from "lucide-react";
 import { requireRole } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { PageHeader } from "@/components/shared/page-header";
-import { EmptyState } from "@/components/shared/empty-state";
-import { Badge } from "@/components/ui/badge";
 import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  QuestionsManager,
+  type QuestionLevelOption,
+  type QuestionRow,
+} from "@/components/admin/questions-manager";
 
 export const metadata: Metadata = {
   title: "Question Bank",
@@ -21,56 +17,75 @@ export const metadata: Metadata = {
 async function AdminQuestionsContent() {
   const actor = await requireRole([RoleType.ADMIN, RoleType.CONTENT_MANAGER]);
 
-  const questions = actor.dbUnavailable
-    ? []
-    : await prisma.question
-        .findMany({
-          orderBy: { createdAt: "desc" },
-          include: { subject: true, topic: true, examLevel: true },
-          take: 50,
-        })
-        .catch(() => []);
+  const [dbLevels, dbQuestions] = actor.dbUnavailable
+    ? [[], []]
+    : await Promise.all([
+        prisma.examLevel
+          .findMany({
+            where: { isActive: true },
+            orderBy: { sortOrder: "asc" },
+            include: {
+              subjects: {
+                where: { isActive: true },
+                orderBy: { sortOrder: "asc" },
+                include: {
+                  topics: {
+                    orderBy: { sortOrder: "asc" },
+                    select: { id: true, name: true },
+                  },
+                },
+              },
+            },
+          })
+          .catch(() => []),
+        prisma.question
+          .findMany({
+            orderBy: { createdAt: "desc" },
+            include: {
+              subject: true,
+              topic: true,
+              examLevel: true,
+              _count: { select: { options: true } },
+            },
+            take: 100,
+          })
+          .catch(() => []),
+      ]);
+
+  const levels: QuestionLevelOption[] = dbLevels.map((l) => ({
+    id: l.id,
+    shortName: l.shortName,
+    name: l.name,
+    subjects: l.subjects.map((s) => ({
+      id: s.id,
+      code: s.code,
+      name: s.name,
+      topics: s.topics,
+    })),
+  }));
+
+  const questions: QuestionRow[] = dbQuestions.map((q) => ({
+    id: q.id,
+    examLevelShortName: q.examLevel.shortName,
+    subjectName: q.subject.name,
+    topicName: q.topic?.name ?? null,
+    type: q.type,
+    difficulty: q.difficulty,
+    marks: Number(q.marks),
+    statementMd: q.statementMd,
+    isSample: q.isSample,
+    status: q.status,
+    optionCount: q._count.options,
+  }));
 
   return (
     <div>
       <PageHeader
         badge="Content Management"
         title="Question Bank"
-        description="Manage O Level and A Level questions with separate confidential AnswerKey storage."
+        description="Author, publish, archive, or delete O Level and A Level questions with isolated AnswerKey storage."
       />
-
-      {questions.length === 0 ? (
-        <EmptyState
-          icon={<HelpCircle className="h-6 w-6" />}
-          title="No questions in the bank yet"
-          description="Run `pnpm db:seed` for a clearly labeled sample question, or author questions in Phase 4's Question Editor."
-        />
-      ) : (
-        <div className="space-y-3">
-          {questions.map((q) => (
-            <Card key={q.id}>
-              <CardHeader className="py-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Badge variant="outline">{q.examLevel.shortName}</Badge>
-                  <Badge variant="secondary">{q.subject.name}</Badge>
-                  <Badge variant="outline">{q.type}</Badge>
-                  <Badge variant={q.status === "PUBLISHED" ? "success" : "warning"}>
-                    {q.status}
-                  </Badge>
-                  {q.isSample && <Badge variant="warning">Sample</Badge>}
-                </div>
-                <CardTitle className="pt-2 text-sm font-medium">
-                  {q.statementMd}
-                </CardTitle>
-                <CardDescription>
-                  {q.topic?.name ?? "No topic"} · {Number(q.marks)} mark(s) ·{" "}
-                  {q.difficulty}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
-      )}
+      <QuestionsManager levels={levels} questions={questions} />
     </div>
   );
 }

@@ -2,6 +2,8 @@
 
 import * as React from "react";
 import { ClerkProvider } from "@clerk/nextjs";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
 import { ThemeProvider } from "@/components/providers/theme-provider";
 
 interface AppProvidersProps {
@@ -18,6 +20,15 @@ export function AppProviders({ children, clerkEnabled }: AppProvidersProps) {
       disableTransitionOnChange
     >
       {children}
+      <ToastContainer
+        position="top-right"
+        autoClose={4000}
+        hideProgressBar={false}
+        newestOnTop
+        closeOnClick
+        pauseOnHover
+        theme="colored"
+      />
     </ThemeProvider>
   );
 

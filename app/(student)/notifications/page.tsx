@@ -1,11 +1,16 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { Bell } from "lucide-react";
+import { Bell, CheckCheck } from "lucide-react";
 import { requireAuth } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
+import {
+  markAllNotificationsReadAction,
+  markNotificationReadAction,
+} from "@/modules/notifications/actions";
 import { PageHeader } from "@/components/shared/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardDescription,
@@ -30,12 +35,24 @@ async function NotificationsContent() {
         })
         .catch(() => []);
 
+  const unreadCount = notifications.filter((n) => !n.isRead).length;
+
   return (
     <div>
       <PageHeader
-        badge="Inbox"
+        badge={unreadCount > 0 ? `${unreadCount} Unread` : "All Caught Up"}
         title="Notifications"
         description="Announcements, examination reminders, subscription updates, and payment confirmations."
+        action={
+          unreadCount > 0 ? (
+            <form action={markAllNotificationsReadAction}>
+              <Button type="submit" variant="outline" size="sm">
+                <CheckCheck className="h-4 w-4" />
+                Mark All Read
+              </Button>
+            </form>
+          ) : undefined
+        }
       />
 
       {notifications.length === 0 ? (
@@ -47,13 +64,23 @@ async function NotificationsContent() {
       ) : (
         <div className="space-y-3">
           {notifications.map((n) => (
-            <Card key={n.id} className={n.isRead ? "opacity-80" : "border-primary/40"}>
+            <Card key={n.id} className={n.isRead ? "opacity-75" : "border-primary/40"}>
               <CardHeader className="py-4">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">{n.title}</CardTitle>
-                  <Badge variant={n.isRead ? "outline" : "default"}>
-                    {n.type.replaceAll("_", " ")}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge variant={n.isRead ? "outline" : "default"}>
+                      {n.type.replaceAll("_", " ")}
+                    </Badge>
+                    {!n.isRead && (
+                      <form action={markNotificationReadAction}>
+                        <input type="hidden" name="id" value={n.id} />
+                        <Button type="submit" size="sm" variant="ghost">
+                          Mark Read
+                        </Button>
+                      </form>
+                    )}
+                  </div>
                 </div>
                 <CardDescription>{n.body}</CardDescription>
               </CardHeader>

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAuth } from "@/lib/auth/session";
+import { recordAuditLog } from "@/lib/audit/logger";
 
 const onboardingSchema = z.object({
   fullName: z.string().trim().min(2, "Please enter your full name").max(120),
@@ -99,6 +100,14 @@ export async function completeOnboardingAction(
       })),
       skipDuplicates: true,
     });
+  });
+
+  await recordAuditLog({
+    actorId: user.id,
+    action: "ONBOARDING_COMPLETED",
+    entityType: "StudentProfile",
+    entityId: user.id,
+    metadata: { examLevelId, examYear, subjectCount: validSubjects.length },
   });
 
   revalidatePath("/dashboard");

@@ -21,7 +21,12 @@ export const metadata: Metadata = {
   title: "Subject Details",
 };
 
-async function SubjectDetailContent({ id }: { id: string }) {
+async function SubjectDetailContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  const { id } = await params;
   const user = await requireAuth();
   if (user.dbUnavailable) {
     return (
@@ -126,16 +131,14 @@ async function SubjectDetailContent({ id }: { id: string }) {
   );
 }
 
-export default async function SubjectDetailPage({
+export default function SubjectDetailPage({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-
   return (
     <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted" />}>
-      <SubjectDetailContent id={id} />
+      <SubjectDetailContent params={params} />
     </Suspense>
   );
 }

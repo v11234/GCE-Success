@@ -1,0 +1,907 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum RoleType {
+  STUDENT
+  TEACHER
+  CONTENT_MANAGER
+  ADMIN
+}
+
+enum AccountStatus {
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+enum ContentStatus {
+  DRAFT
+  IN_REVIEW
+  PUBLISHED
+  ARCHIVED
+}
+
+enum DifficultyLevel {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuestionType {
+  MCQ
+  TRUE_FALSE
+  SHORT_ANSWER
+  NUMERICAL
+  FILL_IN_THE_BLANK
+  ESSAY
+  STRUCTURED
+}
+
+enum ResourceType {
+  NOTES
+  PDF
+  VIDEO_LINK
+  SUMMARY
+  FORMULA_SHEET
+}
+
+enum PracticeMode {
+  BY_SUBJECT
+  BY_TOPIC
+  BY_SUBTOPIC
+  RANDOM
+  BY_DIFFICULTY
+  CUSTOM
+  WEAK_TOPIC
+  PAST_PAPER
+}
+
+enum PracticeStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum ExamAttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  AUTO_SUBMITTED
+  GRADED
+}
+
+enum ReviewDecision {
+  PENDING
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  EXPIRED
+  CANCELLED
+}
+
+enum BillingInterval {
+  MONTHLY
+  QUARTERLY
+  ANNUAL
+  LIFETIME
+}
+
+enum PaymentProvider {
+  CAMPAY
+}
+
+enum PaymentMethod {
+  MTN_MOMO
+  ORANGE_MONEY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESSFUL
+  FAILED
+  REFUNDED
+  EXPIRED
+}
+
+enum NotificationType {
+  ANNOUNCEMENT
+  STUDY_REMINDER
+  EXAM_REMINDER
+  PERFORMANCE_UPDATE
+  SUBSCRIPTION
+  PAYMENT
+  SYSTEM
+}
+
+enum AIMessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+// ============================================================================
+// 1. AUTHENTICATION, USERS & MULTI-ROLE RBAC
+// ============================================================================
+
+model User {
+  id          String        @id @default(cuid())
+  clerkId     String        @unique
+  email       String        @unique
+  firstName   String?
+  lastName    String?
+  fullName    String?
+  avatarUrl   String?
+  phoneNumber String?
+  status      AccountStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  roles                  UserRole[]
+  studentProfile         StudentProfile?
+  teacherProfile         TeacherProfile?
+  authoredQuestions      Question[]              @relation("QuestionAuthor")
+  questionVersions       QuestionVersion[]
+  authoredResources      LearningResource[]
+  uploadedPastPapers     PastPaper[]
+  contentReviews         ContentReview[]         @relation("ContentReviewer")
+  practiceSessions       PracticeSession[]
+  performanceRecords     PerformanceRecord[]
+  examAttempts           ExamAttempt[]
+  aiConversations        AIConversation[]
+  aiUsages               AIUsage[]
+  subscriptions          Subscription[]
+  payments               Payment[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  auditLogs              AuditLog[]
+
+  @@index([status])
+}
+
+model UserRole {
+  id         String   @id @default(cuid())
+  userId     String
+  role       RoleType
+  assignedBy String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, role])
+  @@index([role])
+}
+
+model RolePermission {
+  id          String   @id @default(cuid())
+  role        RoleType
+  permission  String
+  description String?
+  createdAt   DateTime @default(now())
+
+  @@unique([role, permission])
+}
+
+model StudentProfile {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  examLevelId         String?
+  examYear            Int?
+  learningGoals       String[] @default([])
+  onboardingCompleted Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  examLevel ExamLevel?       @relation(fields: [examLevelId], references: [id], onDelete: SetNull)
+  subjects  StudentSubject[]
+
+  @@index([examLevelId, examYear])
+}
+
+model TeacherProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  bio            String?
+  qualifications String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignedSubjects TeacherSubject[]
+}
+
+model TeacherSubject {
+  id               String   @id @default(cuid())
+  teacherProfileId String
+  subjectId        String
+  createdAt        DateTime @default(now())
+
+  teacherProfile TeacherProfile @relation(fields: [teacherProfileId], references: [id], onDelete: Cascade)
+  subject        Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([teacherProfileId, subjectId])
+}
+
+// ============================================================================
+// 2. ACADEMIC STRUCTURE
+// ============================================================================
+
+model ExamLevel {
+  id          String   @id @default(cuid())
+  code        String   @unique // e.g. "O_LEVEL", "A_LEVEL"
+  name        String   @unique // e.g. "GCE Ordinary Level"
+  shortName   String   // e.g. "O Level"
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  subjects        Subject[]
+  studentProfiles StudentProfile[]
+  pastPapers      PastPaper[]
+  questions       Question[]
+  mockExams       MockExam[]
+}
+
+model Subject {
+  id          String   @id @default(cuid())
+  examLevelId String
+  code        String   // e.g. "0570" (GCE O-Level Math)
+  name        String
+  slug        String
+  description String?
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  examLevel          ExamLevel           @relation(fields: [examLevelId], references: [id], onDelete: Cascade)
+  syllabusVersions   SyllabusVersion[]
+  topics             Topic[]
+  studentSubjects    StudentSubject[]
+  teacherSubjects    TeacherSubject[]
+  learningResources  LearningResource[]
+  pastPapers         PastPaper[]
+  questions          Question[]
+  mockExams          MockExam[]
+  practiceSessions   PracticeSession[]
+  performanceRecords PerformanceRecord[]
+  aiConversations    AIConversation[]
+
+  @@unique([examLevelId, slug])
+  @@index([examLevelId, isActive])
+}
+
+model StudentSubject {
+  id               String   @id @default(cuid())
+  studentProfileId String
+  subjectId        String
+  createdAt        DateTime @default(now())
+
+  studentProfile StudentProfile @relation(fields: [studentProfileId], references: [id], onDelete: Cascade)
+  subject        Subject        @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@unique([studentProfileId, subjectId])
+}
+
+model SyllabusVersion {
+  id            String   @id @default(cuid())
+  subjectId     String
+  versionLabel  String   // e.g. "2024–2027 Syllabus"
+  effectiveFrom Int?
+  effectiveTo   Int?
+  notes         String?
+  isCurrent     Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics  Topic[]
+
+  @@unique([subjectId, versionLabel])
+}
+
+model Topic {
+  id                 String          @id @default(cuid())
+  subjectId          String
+  syllabusVersionId  String?
+  parentId           String?
+  name               String
+  slug               String
+  description        String?
+  learningObjectives String[]        @default([])
+  difficulty         DifficultyLevel @default(MEDIUM)
+  status             ContentStatus   @default(PUBLISHED)
+  sortOrder          Int             @default(0)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  subject            Subject             @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  syllabusVersion    SyllabusVersion?    @relation(fields: [syllabusVersionId], references: [id], onDelete: SetNull)
+  parent             Topic?              @relation("TopicHierarchy", fields: [parentId], references: [id], onDelete: SetNull)
+  subtopics          Topic[]             @relation("TopicHierarchy")
+  learningResources  LearningResource[]
+  questions          Question[]
+  performanceRecords PerformanceRecord[]
+
+  @@unique([subjectId, slug])
+  @@index([subjectId, parentId, status])
+}
+
+model LearningResource {
+  id          String        @id @default(cuid())
+  subjectId   String
+  topicId     String?
+  authorId    String?
+  title       String
+  description String?
+  type        ResourceType  @default(NOTES)
+  contentMd   String?
+  fileKey     String?       // Cloudflare R2 object key
+  externalUrl String?
+  isPremium   Boolean       @default(false)
+  isSample    Boolean       @default(false)
+  status      ContentStatus @default(DRAFT)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic   Topic?  @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  author  User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([subjectId, topicId, status])
+}
+
+// ============================================================================
+// 3. PAST PAPERS & QUESTION BANK (STRICT ANSWER KEY ISOLATION)
+// ============================================================================
+
+model PastPaper {
+  id               String        @id @default(cuid())
+  examLevelId      String
+  subjectId        String
+  uploadedById     String?
+  title            String
+  year             Int
+  paperNumber      String        // e.g. "Paper 1", "Paper 2"
+  durationMinutes  Int?
+  totalMarks       Decimal?      @db.Decimal(6, 2)
+  paperFileKey     String?       // R2 private object key for PDF
+  markingSchemeKey String?       // R2 private object key for marking scheme PDF
+  description      String?
+  source           String?
+  allowDownload    Boolean       @default(false)
+  isSample         Boolean       @default(false)
+  status           ContentStatus @default(DRAFT)
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  examLevel      ExamLevel       @relation(fields: [examLevelId], references: [id], onDelete: Cascade)
+  subject        Subject         @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  uploadedBy     User?           @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  paperQuestions PaperQuestion[]
+
+  @@index([examLevelId, subjectId, year, status])
+}
+
+model Question {
+  id          String          @id @default(cuid())
+  examLevelId String
+  subjectId   String
+  topicId     String?
+  authorId    String?
+  type        QuestionType
+  difficulty  DifficultyLevel @default(MEDIUM)
+  marks       Decimal         @default(1) @db.Decimal(6, 2)
+  statementMd String          // Supports Markdown + KaTeX math
+  diagramKey  String?         // Optional R2 object key for question diagram
+  source      String?
+  examYear    Int?
+  isSample    Boolean         @default(false)
+  status      ContentStatus   @default(DRAFT)
+  version     Int             @default(1)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  examLevel         ExamLevel          @relation(fields: [examLevelId], references: [id], onDelete: Cascade)
+  subject           Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic             Topic?             @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  author            User?              @relation("QuestionAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  options           QuestionOption[]
+  subparts          QuestionSubpart[]
+  answerKey         AnswerKey?
+  versions          QuestionVersion[]
+  paperQuestions    PaperQuestion[]
+  mockExamQuestions MockExamQuestion[]
+  practiceResponses PracticeResponse[]
+  examResponses     ExamResponse[]
+  contentReviews    ContentReview[]
+  aiConversations   AIConversation[]
+
+  @@index([examLevelId, subjectId, topicId, status])
+  @@index([type, difficulty, status])
+}
+
+model QuestionOption {
+  id         String  @id @default(cuid())
+  questionId String
+  label      String  // e.g. "A", "B", "C", "D"
+  contentMd  String
+  sortOrder  Int     @default(0)
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([questionId, sortOrder])
+}
+
+model QuestionSubpart {
+  id          String   @id @default(cuid())
+  questionId  String
+  label       String   // e.g. "(a)", "(b)(i)"
+  statementMd String
+  type        QuestionType @default(SHORT_ANSWER)
+  marks       Decimal  @default(1) @db.Decimal(6, 2)
+  sortOrder   Int      @default(0)
+
+  question  Question   @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answerKey AnswerKey?
+
+  @@index([questionId, sortOrder])
+}
+
+/**
+ * Confidential answer keys, accepted answers, tolerances, explanations,
+ * and marking guidelines. Stored separately and NEVER selected in
+ * student-facing payloads prior to submission.
+ */
+model AnswerKey {
+  id                String   @id @default(cuid())
+  questionId        String?  @unique
+  subpartId         String?  @unique
+  correctOptionId   String?
+  acceptedAnswers   String[] @default([]) // Exact / case-insensitive accepted variants
+  numericalValue    Decimal? @db.Decimal(14, 6)
+  numericalTolerance Decimal? @db.Decimal(10, 6)
+  explanationMd     String?
+  markingSchemeMd   String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  question Question?        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  subpart  QuestionSubpart? @relation(fields: [subpartId], references: [id], onDelete: Cascade)
+}
+
+model QuestionVersion {
+  id         String   @id @default(cuid())
+  questionId String
+  version    Int
+  snapshot   Json
+  editedById String?
+  changeNote String?
+  createdAt  DateTime @default(now())
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  editedBy User?    @relation(fields: [editedById], references: [id], onDelete: SetNull)
+
+  @@unique([questionId, version])
+}
+
+model PaperQuestion {
+  id             String @id @default(cuid())
+  pastPaperId    String
+  questionId     String
+  questionNumber String // e.g. "1", "2a"
+  sortOrder      Int    @default(0)
+
+  pastPaper PastPaper @relation(fields: [pastPaperId], references: [id], onDelete: Cascade)
+  question  Question  @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([pastPaperId, questionId])
+}
+
+model ContentReview {
+  id         String         @id @default(cuid())
+  questionId String
+  reviewerId String?
+  decision   ReviewDecision @default(PENDING)
+  feedback   String?
+  reviewedAt DateTime?
+  createdAt  DateTime       @default(now())
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  reviewer User?    @relation("ContentReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([decision, createdAt])
+}
+
+// ============================================================================
+// 4. INTERACTIVE PRACTICE & PERFORMANCE ANALYTICS
+// ============================================================================
+
+model PracticeSession {
+  id              String         @id @default(cuid())
+  userId          String
+  subjectId       String?
+  mode            PracticeMode
+  status          PracticeStatus @default(IN_PROGRESS)
+  questionCount   Int            @default(0)
+  totalMarks      Decimal        @default(0) @db.Decimal(6, 2)
+  marksObtained   Decimal        @default(0) @db.Decimal(6, 2)
+  percentage      Decimal?       @db.Decimal(5, 2)
+  config          Json?
+  startedAt       DateTime       @default(now())
+  completedAt     DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   Subject?           @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  responses PracticeResponse[]
+
+  @@index([userId, status, createdAt])
+}
+
+model PracticeResponse {
+  id                String   @id @default(cuid())
+  practiceSessionId String
+  questionId        String
+  subpartId         String?
+  submittedAnswer   Json?
+  isCorrect         Boolean?
+  marksAwarded      Decimal? @db.Decimal(6, 2)
+  maxMarks          Decimal  @db.Decimal(6, 2)
+  requiresReview    Boolean  @default(false)
+  aiProvisionalNote String?
+  answeredAt        DateTime @default(now())
+
+  practiceSession PracticeSession @relation(fields: [practiceSessionId], references: [id], onDelete: Cascade)
+  question        Question        @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([practiceSessionId])
+  @@index([questionId])
+}
+
+model PerformanceRecord {
+  id                String   @id @default(cuid())
+  userId            String
+  subjectId         String
+  topicId           String?
+  questionsAttempted Int     @default(0)
+  questionsCorrect  Int      @default(0)
+  totalMarksPossible Decimal @default(0) @db.Decimal(8, 2)
+  totalMarksEarned  Decimal  @default(0) @db.Decimal(8, 2)
+  accuracyPercent   Decimal  @default(0) @db.Decimal(5, 2)
+  lastPractisedAt   DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topic   Topic?  @relation(fields: [topicId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, subjectId, topicId])
+  @@index([userId, accuracyPercent])
+}
+
+// ============================================================================
+// 5. TIMED MOCK EXAMINATIONS (SNAPSHOTS & SERVER-CONTROLLED DEADLINES)
+// ============================================================================
+
+model MockExam {
+  id              String        @id @default(cuid())
+  examLevelId     String
+  subjectId       String
+  title           String
+  description     String?
+  instructionsMd  String?
+  durationMinutes Int
+  totalMarks      Decimal       @db.Decimal(6, 2)
+  isPremium       Boolean       @default(false)
+  isSample        Boolean       @default(false)
+  status          ContentStatus @default(DRAFT)
+  availableFrom   DateTime?
+  availableUntil  DateTime?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  examLevel ExamLevel          @relation(fields: [examLevelId], references: [id], onDelete: Cascade)
+  subject   Subject            @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  questions MockExamQuestion[]
+  attempts  ExamAttempt[]
+
+  @@index([examLevelId, subjectId, status])
+}
+
+model MockExamQuestion {
+  id         String  @id @default(cuid())
+  mockExamId String
+  questionId String
+  sortOrder  Int     @default(0)
+  marks      Decimal @db.Decimal(6, 2)
+
+  mockExam MockExam @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([mockExamId, questionId])
+  @@index([mockExamId, sortOrder])
+}
+
+model ExamAttempt {
+  id            String            @id @default(cuid())
+  mockExamId    String
+  userId        String
+  attemptNumber Int               @default(1)
+  status        ExamAttemptStatus @default(IN_PROGRESS)
+  startedAt     DateTime          @default(now())
+  expiresAt     DateTime
+  submittedAt   DateTime?
+  totalMarks    Decimal           @db.Decimal(6, 2)
+  marksObtained Decimal?          @db.Decimal(6, 2)
+  percentage    Decimal?          @db.Decimal(5, 2)
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  mockExam  MockExam             @relation(fields: [mockExamId], references: [id], onDelete: Cascade)
+  user      User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  snapshot  ExamAttemptSnapshot?
+  responses ExamResponse[]
+
+  @@index([userId, mockExamId, status])
+  @@index([status, expiresAt])
+}
+
+model ExamAttemptSnapshot {
+  id            String   @id @default(cuid())
+  examAttemptId String   @unique
+  questionsJson Json     // Immutable snapshot of exact questions, options, subparts, order, marks
+  createdAt     DateTime @default(now())
+
+  examAttempt ExamAttempt @relation(fields: [examAttemptId], references: [id], onDelete: Cascade)
+}
+
+model ExamResponse {
+  id                String   @id @default(cuid())
+  examAttemptId     String
+  questionId        String
+  subpartId         String?
+  submittedAnswer   Json?
+  flaggedForReview  Boolean  @default(false)
+  isCorrect         Boolean?
+  marksAwarded      Decimal? @db.Decimal(6, 2)
+  maxMarks          Decimal  @db.Decimal(6, 2)
+  requiresReview    Boolean  @default(false)
+  aiProvisionalNote String?
+  updatedAt         DateTime @updatedAt
+
+  examAttempt ExamAttempt @relation(fields: [examAttemptId], references: [id], onDelete: Cascade)
+  question    Question    @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([examAttemptId, questionId, subpartId])
+  @@index([examAttemptId])
+}
+
+// ============================================================================
+// 6. AI PERSONAL TUTOR
+// ============================================================================
+
+model AIConversation {
+  id         String   @id @default(cuid())
+  userId     String
+  subjectId  String?
+  questionId String?
+  title      String   @default("New Study Conversation")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject  Subject?    @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  question Question?   @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  messages AIMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model AIMessage {
+  id             String        @id @default(cuid())
+  conversationId String
+  role           AIMessageRole
+  contentMd      String
+  provider       String?       // e.g. "gemini"
+  model          String?
+  inputTokens    Int?
+  outputTokens   Int?
+  createdAt      DateTime      @default(now())
+
+  conversation AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model AIUsage {
+  id           String   @id @default(cuid())
+  userId       String
+  usageDate    DateTime @db.Date
+  messageCount Int      @default(0)
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, usageDate])
+}
+
+// ============================================================================
+// 7. FREEMIUM SUBSCRIPTIONS & CAMPAY PAYMENTS (XAF)
+// ============================================================================
+
+model SubscriptionPlan {
+  id           String          @id @default(cuid())
+  code         String          @unique // e.g. "FREE", "PREMIUM_MONTHLY", "PREMIUM_QUARTERLY", "PREMIUM_ANNUAL"
+  name         String
+  description  String?
+  priceXaf     Decimal         @db.Decimal(10, 2)
+  interval     BillingInterval
+  durationDays Int?            // null for FREE or LIFETIME
+  isActive     Boolean         @default(true)
+  isPopular    Boolean         @default(false)
+  sortOrder    Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  entitlements  SubscriptionEntitlement[]
+  subscriptions Subscription[]
+  payments      Payment[]
+}
+
+model SubscriptionEntitlement {
+  id          String  @id @default(cuid())
+  planId      String
+  featureKey  String  // e.g. "practice.daily_questions", "mock_exams.monthly_limit", "ai_tutor.daily_messages", "past_papers.marking_schemes"
+  isEnabled   Boolean @default(true)
+  limitValue  Int?    // null = unlimited (under fair-use rate limit)
+  description String?
+
+  plan SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, featureKey])
+}
+
+model Subscription {
+  id        String             @id @default(cuid())
+  userId    String
+  planId    String
+  status    SubscriptionStatus @default(ACTIVE)
+  startsAt  DateTime           @default(now())
+  expiresAt DateTime?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     SubscriptionPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@index([userId, status, expiresAt])
+}
+
+model Payment {
+  id                String          @id @default(cuid())
+  userId            String
+  planId            String
+  subscriptionId    String?
+  amountXaf         Decimal         @db.Decimal(10, 2)
+  currency          String          @default("XAF")
+  provider          PaymentProvider @default(CAMPAY)
+  method            PaymentMethod
+  phoneNumber       String
+  internalReference String          @unique
+  providerReference String?         @unique
+  status            PaymentStatus   @default(PENDING)
+  failureReason     String?
+  metadata          Json?
+  completedAt       DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan          SubscriptionPlan      @relation(fields: [planId], references: [id], onDelete: Restrict)
+  subscription  Subscription?         @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  webhookEvents PaymentWebhookEvent[]
+  refunds       PaymentRefund[]
+
+  @@index([userId, status, createdAt])
+}
+
+model PaymentWebhookEvent {
+  id              String          @id @default(cuid())
+  provider        PaymentProvider @default(CAMPAY)
+  externalEventId String          @unique
+  paymentId       String?
+  payload         Json
+  processed       Boolean         @default(false)
+  processedAt     DateTime?
+  createdAt       DateTime        @default(now())
+
+  payment Payment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+}
+
+model PaymentRefund {
+  id        String   @id @default(cuid())
+  paymentId String
+  amountXaf Decimal  @db.Decimal(10, 2)
+  reason    String
+  createdBy String?
+  createdAt DateTime @default(now())
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================================
+// 8. NOTIFICATIONS & ADMINISTRATION
+// ============================================================================
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  linkUrl   String?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model NotificationPreference {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  emailAnnouncements  Boolean  @default(true)
+  emailPayments       Boolean  @default(true)
+  emailStudyReminders Boolean  @default(true)
+  inAppAll            Boolean  @default(true)
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String   // e.g. "USER_ROLE_UPDATED", "QUESTION_PUBLISHED", "PLAN_PRICE_UPDATED"
+  entityType String
+  entityId   String?
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+}
+
+model PlatformSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt
+}
